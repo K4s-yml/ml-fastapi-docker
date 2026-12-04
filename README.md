@@ -1,7 +1,7 @@
-# Pulsar Star Classification: MLflow + FastAPI + Streamlit + Docker
+# Pulsar Star Classification: MLflow + FastAPI + Streamlit + Batch Pipeline
 
 An end-to-end machine learning service that classifies radio signals as pulsar / not pulsar.
-A RandomForest model is trained on the HTRU2 dataset (Kaggle), tracked and registered with MLflow, served through a FastAPI REST API with a Streamlit web interface, and containerized via Docker Compose.
+A RandomForest model is trained on the HTRU2 dataset (Kaggle), tracked and registered with MLflow, served through a FastAPI REST API with a Streamlit web interface, containerized via Docker Compose, and extended with a scheduled batch prediction pipeline.
 
 ## Dataset
 
@@ -36,10 +36,13 @@ ml-fastapi-docker/
 ├── train.py              # trains model, logs to MLflow & registers pulsar-rf-model
 ├── main.py               # FastAPI inference service
 ├── app.py                # Streamlit web frontend
+├── init_db.py            # initializes SQLite database and seeds input_data
+├── batch_predict.py      # runs batch inference on unprocessed records
+├── scheduler.py          # runs batch predictions periodically (every 5 minutes)
 ├── model.joblib          # serialized model artifact
 ├── requirements.txt      # Python dependencies
 ├── Dockerfile            # container image definition
-├── docker-compose.yaml    # multi-container orchestration (API + Frontend)
+├── docker-compose.yaml   # multi-container orchestration (API + Frontend)
 └── README.md
 ```
 
@@ -81,6 +84,32 @@ To stop the containers:
 
 ```bash
 docker compose down
+```
+
+## Batch Prediction Pipeline
+
+The batch pipeline uses SQLite (`batch_predictions.db`) with two tables:
+- `input_data` (`id` and the 8 radio signal features)
+- `predictions` (`id`, `prediction`, `prediction_timestamp`)
+
+1. **Initialize the database and seed sample records:**
+```bash
+python init_db.py
+```
+
+2. **Run a single batch inference pass manually:**
+```bash
+python batch_predict.py
+```
+
+3. **Run automated periodic batch inference (every 5 minutes):**
+```bash
+python scheduler.py
+```
+
+4. **Inspect stored predictions:**
+```bash
+sqlite3 batch_predictions.db "SELECT * FROM predictions LIMIT 10;"
 ```
 
 ## API
